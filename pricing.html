@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Packages & Individual Rates | Zylo Digital</title>
   <meta name="description" content="Official pricing for Zylo Digital. Digital Growth Package (₹35,000), Premium Brand Growth Package (₹45,000), and itemized a la carte rates.">
-  <link rel="stylesheet" href="style.css?v=14">
+  <link rel="stylesheet" href="style.css?v=15">
   <link rel="icon" type="image/jpg" href="assets/logo.jpg">
   <style>
     .pricing-page-hero {
@@ -28,6 +28,9 @@
   </style>
 </head>
 <body>
+  <div class="zylo-scroll-progress" aria-hidden="true">
+    <div class="zylo-scroll-progress-fill" id="zylo-scroll-progress-fill"></div>
+  </div>
 
   <!-- Header Section -->
   <header>
@@ -83,10 +86,10 @@
 
     <!-- Section 1: Growth Packages View -->
     <div id="view-packages">
-      <div class="packages-dual-grid">
+      <div class="packages-zigzag-stage">
         
         <!-- Package 01 -->
-        <div class="package-card">
+        <div class="package-card reveal-zigzag-left" data-package-id="digital-growth" role="button" tabindex="0">
           <div>
             <span class="pkg-badge">01 &bull; Digital Growth</span>
             <h3>Digital Growth Package</h3>
@@ -139,11 +142,14 @@
             </ul>
           </div>
 
-          <a href="index.html#contact" class="btn btn-outline" style="width: 100%; text-align: center;" onclick="localStorage.setItem('selected_package', 'Digital Growth Package - ₹35,000')">Select Growth Package →</a>
+          <div class="pkg-card-actions">
+            <button type="button" class="pkg-inspect-btn" data-package-trigger="digital-growth">View Full Package Details &amp; Timeline</button>
+            <a href="index.html#contact" class="btn btn-outline" style="width: 100%; text-align: center;" onclick="event.stopPropagation(); localStorage.setItem('selected_package', 'Digital Growth Package - ₹35,000')">Select Growth Package →</a>
+          </div>
         </div>
 
         <!-- Package 02 -->
-        <div class="package-card featured">
+        <div class="package-card featured reveal-zigzag-right" data-package-id="premium-brand-growth" role="button" tabindex="0">
           <div>
             <span class="pkg-badge" style="background: var(--primary); color: #000;">02 &bull; Premium Brand Growth</span>
             <h3>Premium Brand Growth</h3>
@@ -202,7 +208,10 @@
             </ul>
           </div>
 
-          <a href="index.html#contact" class="btn btn-primary" style="width: 100%; text-align: center;" onclick="localStorage.setItem('selected_package', 'Premium Brand Growth Package - ₹45,000')">Select Premium Package →</a>
+          <div class="pkg-card-actions">
+            <button type="button" class="pkg-inspect-btn" data-package-trigger="premium-brand-growth">View Full Package Details &amp; Timeline</button>
+            <a href="index.html#contact" class="btn btn-primary" style="width: 100%; text-align: center;" onclick="event.stopPropagation(); localStorage.setItem('selected_package', 'Premium Brand Growth Package - ₹45,000')">Select Premium Package →</a>
+          </div>
         </div>
 
       </div>
@@ -647,6 +656,54 @@
     </div>
   </footer>
 
+  <!-- Interactive Package Detail Modal -->
+  <div class="zylo-modal-overlay" id="package-detail-modal" role="dialog" aria-modal="true" aria-labelledby="pkg-modal-title">
+    <div class="zylo-modal-dialog" style="max-width: 740px;">
+      <button type="button" class="zylo-modal-close" id="close-package-modal" aria-label="Close package details">&times;</button>
+      <span class="badge" id="pkg-modal-badge">Package</span>
+      <div style="display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 1rem; margin: 0.7rem 0 0.4rem;">
+        <h3 id="pkg-modal-title" style="font-size: 2.1rem; color: #fff; margin: 0;">Package Name</h3>
+        <div id="pkg-modal-price" style="font-family: var(--font-heading); font-size: 2.2rem; font-weight: 800; color: var(--primary);">₹35,000</div>
+      </div>
+      <p id="pkg-modal-subtitle" style="color: var(--primary); font-size: 0.92rem; font-weight: 600; margin-bottom: 0.6rem;"></p>
+      <p id="pkg-modal-desc" style="color: var(--text-muted); font-size: 0.94rem; line-height: 1.6;"></p>
+
+      <div class="modal-meta-grid">
+        <div class="modal-meta-card">
+          <span class="modal-meta-label">Payment Milestones</span>
+          <div class="modal-meta-value" id="pkg-modal-payment"></div>
+        </div>
+        <div class="modal-meta-card">
+          <span class="modal-meta-label">Project Duration</span>
+          <div class="modal-meta-value" id="pkg-modal-duration"></div>
+        </div>
+        <div class="modal-meta-card">
+          <span class="modal-meta-label">Revisions</span>
+          <div class="modal-meta-value" id="pkg-modal-revisions"></div>
+        </div>
+        <div class="modal-meta-card">
+          <span class="modal-meta-label">Monthly Continuation Option</span>
+          <div class="modal-meta-value" id="pkg-modal-continuation"></div>
+        </div>
+      </div>
+
+      <div class="modal-owner-placeholder" id="pkg-modal-placeholder-note"></div>
+
+      <h4 style="color: #fff; font-size: 1.08rem; margin-top: 0.6rem;">Services &amp; Deliverables Included</h4>
+      <ul class="modal-checklist" id="pkg-modal-deliverables"></ul>
+
+      <div class="modal-meta-card" style="margin-bottom: 1.3rem;">
+        <span class="modal-meta-label">Additional Notes &amp; Scope</span>
+        <div class="modal-meta-value" id="pkg-modal-additional"></div>
+      </div>
+
+      <div style="display: flex; gap: 0.85rem; flex-wrap: wrap;">
+        <button type="button" class="btn btn-primary" id="pkg-modal-book-btn" style="flex: 1; min-width: 210px; color: #000; border: none;">Get Started with This Package →</button>
+        <a href="contact.html" class="btn btn-outline">Contact Page</a>
+      </div>
+    </div>
+  </div>
+
   <script>
     function showPricingTab(type) {
       const viewPackages = document.getElementById('view-packages');
@@ -670,18 +727,8 @@
     function prefillRate(name) {
       localStorage.setItem('selected_service_rate', name);
     }
-
-    // Mobile nav toggle
-    const menuToggle = document.querySelector('.menu-toggle');
-    const navLinks = document.querySelector('.nav-links');
-    if (menuToggle && navLinks) {
-      menuToggle.addEventListener('click', () => {
-        menuToggle.classList.toggle('active');
-        navLinks.classList.toggle('active');
-      });
-    }
   </script>
-  <script src="app.js?v=7"></script>
+  <script src="app.js?v=8"></script>
 </body>
 </html>
 

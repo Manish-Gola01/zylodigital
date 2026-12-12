@@ -53,14 +53,22 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  // --- Live Search & Category Filter for Services ---
+  // --- Live Search & Category Filter for Services (U-Shaped Stage) ---
   const searchInput = document.getElementById('service-search');
-  const serviceCards = document.querySelectorAll('.service-card');
+  const servicesStage = document.getElementById('services-u-stage');
+  const serviceCards = document.querySelectorAll('.services-u-grid .service-card, .services-grid .service-card');
   const filterBtns = document.querySelectorAll('.service-filter-btn');
+  const serviceSearchEmpty = document.getElementById('service-search-empty');
   let activeCategory = 'all';
 
   function applyServiceFilters() {
     const query = searchInput ? searchInput.value.toLowerCase().trim() : '';
+    const isFiltered = activeCategory !== 'all' || query.length > 0;
+    if (servicesStage) {
+      servicesStage.classList.toggle('is-filtered', isFiltered);
+    }
+
+    let visibleCount = 0;
     serviceCards.forEach(card => {
       const titleEl = card.querySelector('h3');
       const descEl = card.querySelector('p');
@@ -72,15 +80,19 @@ document.addEventListener('DOMContentLoaded', () => {
       const matchesCategory = activeCategory === 'all' || cardCategory === activeCategory;
 
       if (matchesSearch && matchesCategory) {
-        card.style.display = 'block';
+        card.style.display = 'flex';
         card.style.opacity = '1';
-        card.style.transform = 'scale(1)';
+        card.classList.add('is-visible');
+        visibleCount++;
       } else {
         card.style.display = 'none';
         card.style.opacity = '0';
-        card.style.transform = 'scale(0.95)';
       }
     });
+
+    if (serviceSearchEmpty) {
+      serviceSearchEmpty.classList.toggle('visible', visibleCount === 0);
+    }
   }
 
   if (searchInput) {
@@ -263,30 +275,87 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // --- Scroll Animations (Intersection Observer) ---
+  // --- Scroll Animations (Intersection Observer + 360° Choreography) ---
+  const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const fadeElements = document.querySelectorAll('.fade-in');
-  
-  if ('IntersectionObserver' in window) {
+  const revealElements = document.querySelectorAll('.reveal-u, .reveal-zigzag-left, .reveal-zigzag-right, .reveal-collage');
+
+  if ('IntersectionObserver' in window && !prefersReducedMotion) {
     const observerOptions = {
       root: null,
-      threshold: 0.15,
-      rootMargin: '0px 0px -50px 0px'
+      threshold: 0.08,
+      rootMargin: '0px 0px -35px 0px'
     };
-    
-    const observer = new IntersectionObserver((entries, observer) => {
+
+    const observer = new IntersectionObserver((entries, obs) => {
       entries.forEach(entry => {
         if (entry.isIntersecting) {
-          entry.target.classList.add('appear');
-          observer.unobserve(entry.target); // trigger animation once
+          entry.target.classList.add('appear', 'is-visible');
+          entry.target.classList.remove('is-exited');
+          if (!entry.target.classList.contains('service-card')) {
+            obs.unobserve(entry.target);
+          }
+        } else if (entry.target.classList.contains('service-card') && entry.boundingClientRect.bottom < 60) {
+          entry.target.classList.add('is-exited');
+        } else if (entry.target.classList.contains('service-card')) {
+          entry.target.classList.remove('is-exited');
         }
       });
     }, observerOptions);
-    
+
     fadeElements.forEach(el => observer.observe(el));
+    revealElements.forEach(el => observer.observe(el));
+
+    // Ensure anything already above or inside initial viewport is visible right away
+    requestAnimationFrame(() => {
+      const vh = window.innerHeight || 800;
+      document.querySelectorAll('.fade-in, .reveal-u, .reveal-zigzag-left, .reveal-zigzag-right, .reveal-collage').forEach(el => {
+        const rect = el.getBoundingClientRect();
+        if (rect.top < vh * 0.96 && rect.bottom > 0) {
+          el.classList.add('appear', 'is-visible');
+        }
+      });
+    });
   } else {
-    // Fallback if IntersectionObserver is not supported
     fadeElements.forEach(el => el.classList.add('appear'));
+    revealElements.forEach(el => el.classList.add('is-visible'));
   }
+
+  // --- Top Scroll Progress Bar & Subtle U-Curve Scroll Parallax ---
+  const progressFill = document.getElementById('zylo-scroll-progress-fill');
+  let scrollRafPending = false;
+
+  function updateScrollEffects() {
+    scrollRafPending = false;
+    const scrollTop = window.scrollY || window.pageYOffset || 0;
+    const docHeight = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    if (progressFill) {
+      const pct = Math.min(100, Math.max(0, (scrollTop / docHeight) * 100));
+      progressFill.style.width = pct.toFixed(2) + '%';
+    }
+
+    if (!prefersReducedMotion && servicesStage && !servicesStage.classList.contains('is-filtered') && window.innerWidth >= 1025) {
+      const rect = servicesStage.getBoundingClientRect();
+      const vh = window.innerHeight || 800;
+      if (rect.bottom > 0 && rect.top < vh) {
+        const progress = Math.max(-1, Math.min(1, (vh * 0.5 - (rect.top + rect.height * 0.5)) / vh));
+        servicesStage.querySelectorAll('.service-card[data-u-slot]').forEach(card => {
+          const slot = parseInt(card.getAttribute('data-u-slot') || '1', 10);
+          const isOuter = slot === 1 || slot === 4 || slot === 5 || slot === 8;
+          const depth = isOuter ? -16 : 16;
+          card.style.setProperty('--u-parallax', (progress * depth).toFixed(1) + 'px');
+        });
+      }
+    }
+  }
+
+  window.addEventListener('scroll', () => {
+    if (!scrollRafPending) {
+      scrollRafPending = true;
+      requestAnimationFrame(updateScrollEffects);
+    }
+  }, { passive: true });
+  updateScrollEffects();
 
   // --- Staff Portal Login & Dashboard Logic ---
   const staffPortalTrigger = document.getElementById('staff-portal-trigger');
@@ -709,6 +778,762 @@ document.addEventListener('DOMContentLoaded', () => {
     };
     tryPlay();
   }
+
+  // --- Pre-fill Contact Form if Arriving From Pricing Subpage ---
+  const pendingPkg = localStorage.getItem('selected_package');
+  const pendingRate = localStorage.getItem('selected_service_rate');
+  if (pendingPkg && document.getElementById('booking-form')) {
+    window.selectPackage(pendingPkg, pendingPkg);
+    localStorage.removeItem('selected_package');
+  } else if (pendingRate && document.getElementById('booking-form')) {
+    window.selectServiceItem(pendingRate, pendingRate);
+    localStorage.removeItem('selected_service_rate');
+  }
+
+  // --- Shared Modal Open / Close & Body Scroll Lock ---
+  function openZyloModal(modalEl) {
+    if (!modalEl) return;
+    modalEl.classList.add('active');
+    document.body.classList.add('zylo-modal-open');
+  }
+
+  function closeZyloModal(modalEl) {
+    if (!modalEl) return;
+    modalEl.classList.remove('active');
+    if (!document.querySelector('.zylo-modal-overlay.active, .modal-overlay.active')) {
+      document.body.classList.remove('zylo-modal-open');
+    }
+  }
+
+  document.querySelectorAll('.zylo-modal-overlay').forEach(overlay => {
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) {
+        closeZyloModal(overlay);
+      }
+    });
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      document.querySelectorAll('.zylo-modal-overlay.active').forEach(closeZyloModal);
+    }
+  });
+
+  // --- Who We Work With — Interactive U-Pattern Nodes ---
+  const industryNodes = document.querySelectorAll('.u-industry-node');
+  const whoTitle = document.getElementById('who-u-selected-title');
+  const whoDesc = document.getElementById('who-u-selected-desc');
+  const whoBtn = document.getElementById('who-u-inquire-btn');
+  const whoCenterpiece = document.getElementById('who-u-centerpiece');
+
+  const industryNarratives = {
+    'Fashion & Apparel': 'Tailored websites, AI + real-model lookbooks, CGI reels, and Meta/Google ad funnels built for Fashion & Apparel brands.',
+    'E-commerce': 'High-converting online storefronts, scalable 200+ product AI catalog photography, and ROAS-focused paid acquisition.',
+    'D2C Brands': 'End-to-end brand identity, thumb-stopping CGI/video ads, and conversion architecture built to scale D2C sales.',
+    'Beauty & Cosmetics': 'Luxury product CGI visualisation, AI & studio shoots, and high-retention Instagram Reels + Meta ad campaigns.',
+    'Jewellery': 'Precision product aesthetics, macro-grade visual direction, high-trust web storefronts, and targeted buyer campaigns.',
+    'Food & Hospitality': 'Appetizing visual reels, modern booking/menu websites, local discovery ads, and cohesive social storytelling.',
+    'Real Estate': 'Lead-generating property landing pages, 3D/CGI architectural visuals, Google/Meta lead ads, and AI calling automation.',
+    'Professional Services': 'Authoritative brand positioning, fast conversion websites, SEO foundations, and automated appointment booking.',
+    'Startups': 'Rapid 14-day launch websites, complete Digital Growth packages (₹15,000 advance), and investor-ready brand identity.',
+    'Local Businesses': 'Turnkey digital presence, WhatsApp inquiry triggers, local Google visibility, and transparent milestone pricing.',
+    'Growing Enterprises': 'Integrated strategy across Web, UI/UX, AI Automation, CGI content, and full-funnel multi-channel growth.'
+  };
+
+  if (industryNodes.length && whoTitle && whoDesc && whoBtn) {
+    industryNodes.forEach(node => {
+      node.addEventListener('click', () => {
+        const name = node.getAttribute('data-industry') || node.textContent.trim();
+        industryNodes.forEach(n => n.classList.remove('active'));
+        node.classList.add('active');
+        whoTitle.textContent = name;
+        whoDesc.textContent = industryNarratives[name] || `Integrated web, AI creative, video, and performance marketing built for ${name}.`;
+        whoBtn.textContent = `Build for ${name} →`;
+        whoBtn.setAttribute('onclick', `selectServiceItem('${name.replace(/'/g, "\\'")} Brand Solution', '₹35,000 Standard')`);
+        if (whoCenterpiece) {
+          whoCenterpiece.classList.add('has-selection');
+        }
+      });
+    });
+  }
+
+  // --- Interactive Service Detail Modal Data & Triggers ---
+  const serviceDetailsData = {
+    'website-dev': {
+      badge: 'Pillar 01 • Web & Digital',
+      title: 'Website Design & Development',
+      desc: 'Modern, responsive, conversion-focused websites and digital experiences built for fast loading, brand prestige, and seamless client acquisition across all devices.',
+      rate: 'Basic Website: ₹15,000 | Highly Professional Website: ₹35,000+ (or included in Growth Packages)',
+      fit: 'Startups, D2C, E-commerce, Fashion & Service Brands',
+      items: [
+        'Website Design & Custom Development',
+        'High-Converting Landing Pages',
+        'Responsive Mobile-First Architecture',
+        'E-commerce Websites & Shopify Stores',
+        'Core Web Vitals Speed Optimization (300ms target)',
+        'WhatsApp, Contact Enquiry & CRM Integrations'
+      ],
+      selectLabel: 'Website Design & Development',
+      budgetHint: '₹35,000 Standard',
+      pageLink: 'services.html#web-digital'
+    },
+    'ui-ux': {
+      badge: 'Pillar 01 • Product UX',
+      title: 'UI/UX Design',
+      desc: 'Intuitive digital experiences and user journeys designed around customers, user psychology, wireframes, and clear conversion goals.',
+      rate: 'Custom Quote (Tailored to screen count & product complexity)',
+      fit: 'SaaS, FinTech Apps, E-commerce & Custom Portals',
+      items: [
+        'User Journey Mapping & UX Research',
+        'Interactive Wireframes & Prototypes',
+        'Custom Design Systems & Component Kits',
+        'Figma Source Deliverables',
+        'Conversion Funnel UX Optimization',
+        'Mobile & Desktop Adaptive Layouts'
+      ],
+      selectLabel: 'UI/UX Design',
+      budgetHint: '₹25K–₹50K',
+      pageLink: 'services.html#web-digital'
+    },
+    'branding-logo': {
+      badge: 'Pillar 02 • Visual Identity',
+      title: 'Branding & Logo Design',
+      desc: 'Distinctive visual identities, logo motion animations, typography kits, and brand guidelines that create a consistent, recognizable presence.',
+      rate: 'Logo Motion Animation from ₹1,000 | Complete Brand Identity: Custom Quote',
+      fit: 'New Launches, Rebrands, Fashion & Luxury Labels',
+      items: [
+        'Brand Strategy & Visual Positioning',
+        'Custom Logo Design & Typography Systems',
+        'Brand Guidelines & Color Palettes',
+        'Logo Motion Animation & Social Intros',
+        'Motion Graphics & Campaign Assets',
+        'Packaging, Print & Digital Collateral'
+      ],
+      selectLabel: 'Branding & Logo Design',
+      budgetHint: '₹25K–₹50K',
+      pageLink: 'services.html#branding'
+    },
+    'ai-creative': {
+      badge: 'Pillar 03 • AI Studio',
+      title: 'AI Creative & AI Photoshoots',
+      desc: 'Hyper-realistic AI photoshoots for fashion, bridal, apparel, and products—delivering studio visuals at scalable volume and speed.',
+      rate: '₹50 / final photo (up to 200 products) | ₹35 / final photo (200+ bulk) | Included in Packages',
+      fit: 'E-commerce Catalogs, Apparel, Beauty & D2C Brands',
+      items: [
+        'AI Photoshoots for up to 200 Products',
+        'AI Fashion, Bridal & Model Content',
+        'Virtual Studio Backgrounds & Compositions',
+        'Product Photography with Custom Lighting',
+        'Short-Form AI Video & Model Motion Clips',
+        'High-Resolution Export & Basic Retouching'
+      ],
+      selectLabel: 'AI Photoshoot (Up to 200 Products)',
+      budgetHint: '₹25K–₹50K',
+      pageLink: 'services.html#ai-creative'
+    },
+    'cgi-3d': {
+      badge: 'Pillar 04 • CGI & 3D',
+      title: 'CGI & 3D Content',
+      desc: 'Cinematic 3D product visualizations, surreal CGI viral ads, and motion scenes engineered to stop the scroll across social feeds.',
+      rate: 'Included in Premium Brand Growth (₹45,000) or Custom Quote',
+      fit: 'Product Launches, D2C, Luxury & Viral Social Campaigns',
+      items: [
+        'CGI Product Advertisement Videos',
+        'Photorealistic 3D Product Visualisation',
+        '3D Packaging & Unboxing Animations',
+        'Surreal Social Media FOOH Concepts',
+        'Interactive 3D Web & Motion Assets',
+        'Cinematic Camera Movements & Texturing'
+      ],
+      selectLabel: 'CGI & 3D Content',
+      budgetHint: '₹35,000 Standard',
+      pageLink: 'services.html#cgi-3d'
+    },
+    'video-production': {
+      badge: 'Pillar 06 • 4K Production',
+      title: 'Video Production & Editing',
+      desc: 'High-energy short-form Reels, product showcase videos, YouTube cuts, brand films, and commercial ads engineered for attention and conversion.',
+      rate: 'Short (0–30s): ₹1,000/video | Mid (30s–5m): ₹1,500/video | Long (5–20m): ₹2,500/video',
+      fit: 'Social Media Brands, Creators, Coaches & E-commerce',
+      items: [
+        'Viral Instagram Reels & Short-Form Formats (9:16)',
+        'Product Showcase Videos & Brand Commercials',
+        'YouTube, Podcast & Corporate Video Editing',
+        'Dynamic Captions, Transitions & Sound Design',
+        'Hook Optimization & Content Strategy',
+        'Campaign-Ready Multi-Ratio Exports'
+      ],
+      selectLabel: 'Video Production & Editing',
+      budgetHint: '₹25K–₹50K',
+      pageLink: 'services.html#video'
+    },
+    'real-photoshoot': {
+      badge: 'Pillar 05 • Studio Production',
+      title: 'Real Model & Product Photoshoots',
+      desc: 'Professional on-location and studio photoshoots featuring real models, fashion garments, jewelry, and physical products with full creative direction.',
+      rate: 'Photographer + Shoot + Editing: ₹15,000 (External venue/model costs separate unless in Premium package)',
+      fit: 'Bridal Couture, Fashion Designers, Jewellery & Lifestyle',
+      items: [
+        'Real Model & Fashion Designer Shoots',
+        'Bridal & Heavy Occasion Wear Campaigns',
+        'E-commerce Product Catalog Photography',
+        'Lifestyle & Editorial Creative Shoots',
+        'Studio Lighting, Retouching & Color Grading',
+        'Shoot at Client Venue or Agreed Location'
+      ],
+      selectLabel: 'Photographer + Shoot + Editing',
+      budgetHint: '₹25K–₹50K',
+      pageLink: 'services.html#photography'
+    },
+    'performance-ads': {
+      badge: 'Pillar 07 • Performance Ads',
+      title: 'Google Ads & Meta Ads',
+      desc: 'Data-driven advertising campaigns across Google and Meta (Instagram & Facebook) focused on qualified traffic, lead generation, and profitable sales.',
+      rate: 'Ads Management: ₹15,000 / month (Ad spend paid directly by client) or Package Included',
+      fit: 'Lead-Gen Businesses, E-commerce, Local & Global Brands',
+      items: [
+        'Google Search, Display & Performance Max Ads',
+        'Meta (Instagram & Facebook) Ad Campaigns',
+        'Audience Research & Pixel/Tracking Setup',
+        'A/B Split Testing for Ad Creatives & Copy',
+        'Funnel Optimization & Retargeting Architecture',
+        'Continuous Monitoring & ROAS Reporting'
+      ],
+      selectLabel: 'Google & Meta Ads Management',
+      budgetHint: '₹25K–₹50K',
+      pageLink: 'services.html#marketing'
+    },
+    'ai-automation': {
+      badge: 'Pillar 08 • AI Automation',
+      title: 'AI Automation & Calling Agents',
+      desc: 'AI voice calling agents, intelligent chat automations, calendar booking bots, and CRM workflows that qualify leads 24/7.',
+      rate: 'AI Calling Agent + Appointment Booking: ₹50,000',
+      fit: 'High-Volume Lead Teams, Real Estate, Clinics & Agencies',
+      items: [
+        'AI Voice Calling Agents for Lead Qualification',
+        'Automated Appointment Booking & Calendar Sync',
+        '24/7 AI Customer Support Chatbots',
+        'WhatsApp Business API Workflows',
+        'CRM & Zapier/Make Pipeline Integration',
+        'Custom FAQ & Inbound Triage Automation'
+      ],
+      selectLabel: 'AI Calling Agent + Appointment Booking',
+      budgetHint: '₹50K–₹1L',
+      pageLink: 'services.html#ai-automation'
+    }
+  };
+
+  const serviceModal = document.getElementById('service-detail-modal');
+  const closeServiceModalBtn = document.getElementById('close-service-modal');
+  const serviceModalInquireBtn = document.getElementById('service-modal-inquire');
+  let activeServiceKey = null;
+
+  function openServiceModal(serviceId) {
+    const data = serviceDetailsData[serviceId];
+    if (!data || !serviceModal) return;
+    activeServiceKey = serviceId;
+
+    const badgeEl = document.getElementById('service-modal-badge');
+    const titleEl = document.getElementById('service-modal-title');
+    const descEl = document.getElementById('service-modal-desc');
+    const rateEl = document.getElementById('service-modal-rate');
+    const fitEl = document.getElementById('service-modal-fit');
+    const listEl = document.getElementById('service-modal-list');
+    const linkEl = document.getElementById('service-modal-link');
+
+    if (badgeEl) badgeEl.textContent = data.badge;
+    if (titleEl) titleEl.textContent = data.title;
+    if (descEl) descEl.textContent = data.desc;
+    if (rateEl) rateEl.textContent = data.rate;
+    if (fitEl) fitEl.textContent = data.fit;
+    if (linkEl && window.location.pathname.includes('services.html')) {
+      linkEl.setAttribute('href', 'pricing.html');
+      linkEl.textContent = 'View Pricing & Packages';
+    } else if (linkEl) {
+      linkEl.setAttribute('href', data.pageLink);
+      linkEl.textContent = 'Full Service Page';
+    }
+    if (listEl) {
+      listEl.innerHTML = data.items.map(item => `<li>${item}</li>`).join('');
+    }
+    openZyloModal(serviceModal);
+  }
+
+  document.querySelectorAll('[data-service-id]').forEach(card => {
+    const trigger = (e) => {
+      if (e.target.closest('a, button:not(.pkg-inspect-btn)')) return;
+      const id = card.getAttribute('data-service-id');
+      openServiceModal(id);
+    };
+    card.addEventListener('click', trigger);
+    card.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openServiceModal(card.getAttribute('data-service-id'));
+      }
+    });
+  });
+
+  if (closeServiceModalBtn && serviceModal) {
+    closeServiceModalBtn.addEventListener('click', () => closeZyloModal(serviceModal));
+  }
+
+  if (serviceModalInquireBtn && serviceModal) {
+    serviceModalInquireBtn.addEventListener('click', () => {
+      const data = serviceDetailsData[activeServiceKey];
+      closeZyloModal(serviceModal);
+      if (!data) return;
+      if (document.getElementById('booking-form')) {
+        window.selectServiceItem(data.selectLabel, data.budgetHint);
+        const contactSection = document.getElementById('contact');
+        if (contactSection) contactSection.scrollIntoView({ behavior: 'smooth' });
+      } else {
+        localStorage.setItem('selected_service_rate', data.selectLabel);
+        window.location.href = 'index.html#contact';
+      }
+    });
+  }
+
+  // --- Interactive Package Detail Modal Data & Triggers ---
+  const packagesData = {
+    'digital-growth': {
+      badge: '01 • Digital Growth Package',
+      title: 'Digital Growth Package',
+      price: '₹35,000',
+      subtitle: 'Website + AI Content + Social Media + Advertising',
+      desc: 'A complete digital package for startups and growing businesses looking to build their online presence and start generating customers.',
+      payment: '₹15,000 Advance at project confirmation · ₹20,000 Balance after 30 days',
+      duration: '30-Day Growth Cycle (Rapid website launch ~14 days; balance milestone at day 30)',
+      revisions: '[Owner Placeholder: Exact revision rounds to be confirmed in project quotation]',
+      continuation: '₹20,000 / month optional Digital Growth Continuation after Month 1',
+      placeholderNote: 'Owner Note: Exact website page count, revision rounds, and custom milestone dates outside the 30-day cycle can be customized before kickoff.',
+      deliverables: [
+        'Website: Professional business / brand website, responsive mobile layout, WhatsApp & enquiry trigger, basic on-page SEO metadata',
+        'AI Photoshoot: Up to 200 products with product-focused AI visuals, creative backgrounds & basic retouching',
+        'Video Content: 15 AI / edited short-form Reels in social-ready 9:16 format with creative hooks',
+        'Instagram Management: Handling, content strategy & planning + 10 Social Posts + 10 Carousel Posts',
+        'Google + Meta Ads: Campaign setup, audience targeting, optimisation & performance monitoring'
+      ],
+      additional: 'Best For: Startups, E-commerce, D2C, Local Businesses & Growing Brands. Note: External ad spend, paid software/plugins, models, studios & travel are not included unless specified.',
+      selectArg1: 'Digital Growth Package (₹35,000)',
+      selectArg2: '₹35,000 Standard',
+      storageLabel: 'Digital Growth Package - ₹35,000'
+    },
+    'premium-brand-growth': {
+      badge: '02 • Premium Brand Growth',
+      title: 'Premium Brand Growth',
+      price: '₹45,000',
+      subtitle: 'Website + AI + CGI + Social Media + Ads + Real Model Content',
+      desc: 'A complete premium package combining digital presence, AI creative production, CGI content, social media, paid advertising and real-model content.',
+      payment: '₹20,000 Advance at project confirmation · ₹25,000 Balance after 30 days',
+      duration: '30-Day Full Production & Growth Cycle (Website + Shoot + CGI + Ads rollout)',
+      revisions: '[Owner Placeholder: Exact revision rounds to be confirmed in project quotation]',
+      continuation: '₹25,000 / month optional Premium Brand Continuation after Month 1',
+      placeholderNote: 'Owner Note: Exact shoot venue logistics, model casting fees (if external), and revision limits are finalized with the client prior to kickoff.',
+      deliverables: [
+        'Website: Professional business / brand website, responsive design, WhatsApp & enquiry integration, basic on-page SEO metadata',
+        'AI Photoshoot: Up to 100 products with creative AI compositions, basic retouching & high-res delivery',
+        'CGI Video Content: 15 CGI product-focused 3D concept videos, short-form viral formats & motion graphics',
+        'Instagram Management: Handling, content strategy & planning + 10 Social Posts + 10 Carousel Posts',
+        'Google + Meta Ads: Full setup, audience targeting strategy, optimisation & monitoring',
+        'Real Model Content: 5 real model product/fashion shoots with creative direction at client venue or agreed location'
+      ],
+      additional: 'Best For: Fashion, Apparel, Beauty, Lifestyle, E-commerce, D2C & Product Brands. Note: Paid ad spend and external studio/travel expenses are separate unless specified.',
+      selectArg1: 'Premium Brand Growth Package (₹45,000)',
+      selectArg2: '₹50K–₹1L',
+      storageLabel: 'Premium Brand Growth Package - ₹45,000'
+    }
+  };
+
+  const pkgModal = document.getElementById('package-detail-modal');
+  const closePkgModalBtn = document.getElementById('close-package-modal');
+  const pkgBookBtn = document.getElementById('pkg-modal-book-btn');
+  let activePkgKey = null;
+
+  function openPackageModal(pkgId) {
+    const pkg = packagesData[pkgId];
+    if (!pkg || !pkgModal) return;
+    activePkgKey = pkgId;
+
+    const set = (id, val) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = val;
+    };
+
+    set('pkg-modal-badge', pkg.badge);
+    set('pkg-modal-title', pkg.title);
+    set('pkg-modal-price', pkg.price);
+    set('pkg-modal-subtitle', pkg.subtitle);
+    set('pkg-modal-desc', pkg.desc);
+    set('pkg-modal-payment', pkg.payment);
+    set('pkg-modal-duration', pkg.duration);
+    set('pkg-modal-revisions', pkg.revisions);
+    set('pkg-modal-continuation', pkg.continuation);
+    set('pkg-modal-placeholder-note', pkg.placeholderNote);
+    set('pkg-modal-additional', pkg.additional);
+
+    const listEl = document.getElementById('pkg-modal-deliverables');
+    if (listEl) {
+      listEl.innerHTML = pkg.deliverables.map(item => `<li>${item}</li>`).join('');
+    }
+    openZyloModal(pkgModal);
+  }
+
+  document.querySelectorAll('[data-package-id]').forEach(card => {
+    card.addEventListener('click', (e) => {
+      if (e.target.closest('a')) return;
+      openPackageModal(card.getAttribute('data-package-id'));
+    });
+    card.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openPackageModal(card.getAttribute('data-package-id'));
+      }
+    });
+  });
+
+  document.querySelectorAll('[data-package-trigger]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openPackageModal(btn.getAttribute('data-package-trigger'));
+    });
+  });
+
+  if (closePkgModalBtn && pkgModal) {
+    closePkgModalBtn.addEventListener('click', () => closeZyloModal(pkgModal));
+  }
+
+  if (pkgBookBtn && pkgModal) {
+    pkgBookBtn.addEventListener('click', () => {
+      const pkg = packagesData[activePkgKey];
+      closeZyloModal(pkgModal);
+      if (!pkg) return;
+      if (document.getElementById('booking-form')) {
+        window.selectPackage(pkg.selectArg1, pkg.selectArg2);
+        const contactSection = document.getElementById('contact');
+        if (contactSection) contactSection.scrollIntoView({ behavior: 'smooth' });
+      } else {
+        localStorage.setItem('selected_package', pkg.storageLabel);
+        window.location.href = 'index.html#contact';
+      }
+    });
+  }
+
+  // --- Interactive Team Member Profile Modal Data & Triggers ---
+  const teamMembersData = {
+    bhanu: {
+      name: 'Bhanu Prakash Bhatt',
+      role: 'Founder & CEO',
+      badge: '01 • Executive Leadership',
+      photo: 'assets/coo.jpg',
+      bio: 'Bhanu leads Zylo Digital’s overall business vision, operations, marketing direction, and growth strategy.',
+      responsibilities: [
+        'Business & company strategy',
+        'Operations oversight',
+        'Marketing direction',
+        'Google & Meta Ads strategy',
+        'AI content & creative strategy',
+        'Reels and short-form content direction',
+        'AI video & CGI video production',
+        'Final business and strategic decisions'
+      ]
+    },
+    manish: {
+      name: 'Manish Gola',
+      role: 'Co-Founder & CTO',
+      badge: '02 • Technology Leadership',
+      photo: 'assets/cto.png',
+      bio: 'Manish leads Zylo Digital’s technology and digital product development, ensuring that every website and digital experience is technically strong, functional, and user-friendly.',
+      responsibilities: [
+        'Website design & development',
+        'UI/UX design',
+        'Website testing & quality assurance',
+        'Technical architecture',
+        'Website performance',
+        'Integrations & technical implementation',
+        'IT systems and technology decisions'
+      ]
+    },
+    kumkum: {
+      name: 'Kumkum',
+      role: 'Head of Technology & AI Automation',
+      badge: '03 • Creative Tech & AI',
+      photo: 'assets/kumkum.jpg',
+      bio: 'Kumkum works across website design, visual technology, logo motion, and AI-powered automation solutions.',
+      responsibilities: [
+        'Website design support',
+        'Logo motion & animation',
+        'AI automation',
+        'Automation workflows',
+        'Creative technology implementation',
+        'Technical creative solutions'
+      ]
+    },
+    sonakshi: {
+      name: 'Sonakshi Singh',
+      role: 'Chief Legal & Compliance Advisor',
+      badge: '04 • Legal & Compliance',
+      photo: 'assets/sonakshi.jpg',
+      bio: 'Sonakshi supports Zylo Digital’s leadership with legal, compliance, documentation, and risk-related decisions.',
+      responsibilities: [
+        'Legal guidance',
+        'Terms & conditions',
+        'Privacy and compliance documentation',
+        'Contract / agreement review',
+        'Risk assessment',
+        'Business decisions from a legal perspective',
+        'Advising management on what is legally appropriate'
+      ]
+    },
+    harsh: {
+      name: 'Harsh Shukla',
+      role: 'Head of Operations & Sales',
+      badge: '05 • Operations & Growth',
+      photo: 'assets/harsh.jpg',
+      bio: 'Harsh manages client acquisition and sales operations, from understanding a prospect’s business challenges to identifying the right Zylo solution.',
+      responsibilities: [
+        'Client outreach',
+        'Lead generation',
+        'Understanding client pain points',
+        'Requirement discovery',
+        'Solution mapping',
+        'Sales strategy',
+        'Client acquisition',
+        'Building valuable client relationships',
+        'Revenue-focused opportunities'
+      ]
+    },
+    dhiraj: {
+      name: 'Dhiraj Singh Kaira',
+      role: 'Head of Marketing & Client Solutions',
+      badge: '06 • Marketing & Client Solutions',
+      photo: 'assets/dhiraj.jpg',
+      bio: 'Dhiraj works directly with clients to understand their requirements and convert them into clear project proposals and quotations.',
+      responsibilities: [
+        'Client meetings & visits',
+        'Requirement understanding',
+        'Project discussions',
+        'Service recommendations',
+        'Quotation preparation',
+        'Proposal presentation',
+        'Client coordination',
+        'Marketing support'
+      ]
+    }
+  };
+
+  const teamModal = document.getElementById('team-profile-modal');
+  const closeTeamModalBtn = document.getElementById('close-team-modal');
+  const teamContactBtn = document.getElementById('team-modal-contact-btn');
+  let activeTeamMember = null;
+
+  function openTeamModal(memberId) {
+    const m = teamMembersData[memberId];
+    if (!m || !teamModal) return;
+    activeTeamMember = m;
+
+    const imgEl = document.getElementById('team-modal-img');
+    const badgeEl = document.getElementById('team-modal-badge');
+    const nameEl = document.getElementById('team-modal-name');
+    const roleEl = document.getElementById('team-modal-role');
+    const bioEl = document.getElementById('team-modal-bio');
+    const respEl = document.getElementById('team-modal-responsibilities');
+    const socialsEl = document.getElementById('team-modal-socials');
+
+    if (imgEl) {
+      imgEl.src = m.photo;
+      imgEl.alt = `${m.name} — ${m.role}`;
+    }
+    if (badgeEl) badgeEl.textContent = m.badge;
+    if (nameEl) nameEl.textContent = m.name;
+    if (roleEl) roleEl.textContent = m.role;
+    if (bioEl) bioEl.textContent = m.bio;
+    if (respEl) {
+      respEl.innerHTML = m.responsibilities.map(r => `<li>${r}</li>`).join('');
+    }
+    if (socialsEl) {
+      socialsEl.innerHTML = `
+        <a href="mailto:supportzylo.digital@gmail.com" class="team-social-chip">✉ Email Zylo Desk</a>
+        <a href="https://chat.whatsapp.com/LmsbxYjfmTfBS5mzSGJ30m" target="_blank" rel="noopener noreferrer" class="team-social-chip">💬 WhatsApp</a>
+        <a href="https://www.instagram.com/zylodigital.in?utm_source=ig_web_button_share_sheet&stkn=ZDNlZDc0MzIxNw==" target="_blank" rel="noopener noreferrer" class="team-social-chip">📸 Instagram</a>
+        <a href="https://www.facebook.com/share/19brAuToth/?mibextid=wwXIfr" target="_blank" rel="noopener noreferrer" class="team-social-chip">✦ Facebook</a>
+      `;
+    }
+    openZyloModal(teamModal);
+  }
+
+  document.querySelectorAll('[data-team-id]').forEach(card => {
+    const id = card.getAttribute('data-team-id');
+    card.addEventListener('click', () => openTeamModal(id));
+    card.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openTeamModal(id);
+      }
+    });
+  });
+
+  if (closeTeamModalBtn && teamModal) {
+    closeTeamModalBtn.addEventListener('click', () => closeZyloModal(teamModal));
+  }
+
+  if (teamContactBtn && teamModal) {
+    teamContactBtn.addEventListener('click', () => {
+      closeZyloModal(teamModal);
+      const label = activeTeamMember ? `Consultation request regarding ${activeTeamMember.name} (${activeTeamMember.role})` : 'Team Consultation';
+      if (document.getElementById('booking-form')) {
+        const notesField = document.getElementById('client-notes');
+        if (notesField) notesField.value = label + '. ';
+        const contactSection = document.getElementById('contact');
+        if (contactSection) contactSection.scrollIntoView({ behavior: 'smooth' });
+      } else {
+        localStorage.setItem('selected_service_rate', label);
+        window.location.href = 'contact.html';
+      }
+    });
+  }
+
+  // --- Interactive Entry Intent Popup ("What brings you here?") ---
+  const entryModal = document.getElementById('entry-intent-modal');
+  const closeEntryBtn = document.getElementById('close-entry-modal');
+  const dismissEntryBtn = document.getElementById('dismiss-entry-modal');
+  const reopenEntryBtn = document.getElementById('reopen-entry-popup');
+  const entryChoicesWrap = document.getElementById('entry-intent-choices');
+  const partnershipView = document.getElementById('entry-partnership-view');
+  const partnershipBackBtn = document.getElementById('entry-partnership-back');
+  const partnershipForm = document.getElementById('partnership-inquiry-form');
+  const partnershipSuccess = document.getElementById('partnership-success-state');
+  const closePartnerSuccessBtn = document.getElementById('close-partner-success');
+
+  function resetEntryPopupView() {
+    if (entryChoicesWrap) entryChoicesWrap.style.display = 'block';
+    if (partnershipView) partnershipView.style.display = 'none';
+    if (partnershipForm) {
+      partnershipForm.style.display = 'block';
+      partnershipForm.reset();
+    }
+    if (partnershipSuccess) partnershipSuccess.style.display = 'none';
+  }
+
+  function showEntryPopup() {
+    if (!entryModal) return;
+    resetEntryPopupView();
+    openZyloModal(entryModal);
+    try {
+      sessionStorage.setItem('zylo_entry_popup_seen', 'true');
+    } catch (err) {}
+  }
+
+  if (entryModal) {
+    let alreadySeen = false;
+    try {
+      alreadySeen = sessionStorage.getItem('zylo_entry_popup_seen') === 'true';
+    } catch (err) {}
+
+    if (!alreadySeen && !window.location.hash) {
+      setTimeout(() => {
+        // Avoid opening over another active modal
+        if (!document.querySelector('.zylo-modal-overlay.active, .modal-overlay.active')) {
+          showEntryPopup();
+        }
+      }, 850);
+    }
+
+    if (closeEntryBtn) {
+      closeEntryBtn.addEventListener('click', () => closeZyloModal(entryModal));
+    }
+    if (dismissEntryBtn) {
+      dismissEntryBtn.addEventListener('click', () => closeZyloModal(entryModal));
+    }
+    if (reopenEntryBtn) {
+      reopenEntryBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        showEntryPopup();
+      });
+    }
+
+    document.querySelectorAll('[data-entry-choice]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const choice = btn.getAttribute('data-entry-choice');
+        if (choice === 'services') {
+          closeZyloModal(entryModal);
+          const servicesTarget = document.getElementById('services') || document.getElementById('pricing');
+          if (servicesTarget) {
+            servicesTarget.scrollIntoView({ behavior: 'smooth' });
+          } else {
+            window.location.href = 'services.html';
+          }
+        } else if (choice === 'join') {
+          closeZyloModal(entryModal);
+          window.location.href = 'careers.html#apply';
+        } else if (choice === 'partnership') {
+          if (entryChoicesWrap) entryChoicesWrap.style.display = 'none';
+          if (partnershipView) partnershipView.style.display = 'block';
+        }
+      });
+    });
+
+    if (partnershipBackBtn) {
+      partnershipBackBtn.addEventListener('click', () => {
+        if (partnershipView) partnershipView.style.display = 'none';
+        if (entryChoicesWrap) entryChoicesWrap.style.display = 'block';
+      });
+    }
+
+    if (partnershipForm) {
+      partnershipForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const partnerName = document.getElementById('partner-name')?.value.trim() || 'Partner';
+        const partnerCompany = document.getElementById('partner-company')?.value.trim() || '';
+        const partnerEmail = document.getElementById('partner-email')?.value.trim() || '';
+        const partnerPhone = document.getElementById('partner-phone')?.value.trim() || '';
+        const partnerType = document.getElementById('partner-type')?.value || 'Strategic Partnership';
+        const partnerNotes = document.getElementById('partner-notes')?.value.trim() || '';
+        const refId = 'ZYLO-PART-' + Math.floor(100000 + Math.random() * 900000);
+
+        // Save to dedicated partnerships list AND bookings list for Staff Dashboard visibility
+        try {
+          const partners = JSON.parse(localStorage.getItem('zylo_partnerships') || '[]');
+          partners.push({
+            refId,
+            name: partnerName,
+            company: partnerCompany,
+            email: partnerEmail,
+            phone: partnerPhone,
+            type: partnerType,
+            notes: partnerNotes,
+            timestamp: new Date().toISOString()
+          });
+          localStorage.setItem('zylo_partnerships', JSON.stringify(partners));
+
+          const bookings = JSON.parse(localStorage.getItem('zylo_bookings') || '[]');
+          if (Array.isArray(bookings)) {
+            bookings.push({
+              bookingId: refId,
+              name: partnerName + (partnerCompany ? ` (${partnerCompany})` : ''),
+              email: partnerEmail,
+              phone: partnerPhone,
+              service: `Partnership: ${partnerType}`,
+              price: 'Partnership Inquiry',
+              notes: partnerNotes,
+              status: 'Pending',
+              timestamp: new Date().toISOString()
+            });
+            localStorage.setItem('zylo_bookings', JSON.stringify(bookings));
+          }
+        } catch (err) {}
+
+        const refEl = document.getElementById('partner-ref-id');
+        if (refEl) refEl.textContent = refId;
+        partnershipForm.style.display = 'none';
+        if (partnershipSuccess) partnershipSuccess.style.display = 'block';
+      });
+    }
+
+    if (closePartnerSuccessBtn) {
+      closePartnerSuccessBtn.addEventListener('click', () => closeZyloModal(entryModal));
+    }
+  }
 });
 
 /* ==========================================================================
@@ -718,6 +1543,9 @@ document.addEventListener('DOMContentLoaded', () => {
   'use strict';
 
   function initOrb() {
+    if (window.__zyloOrbInitialized) return;
+    window.__zyloOrbInitialized = true;
+
     let canvas = document.getElementById('particle-orb-canvas');
     if (!canvas) {
       canvas = document.createElement('canvas');

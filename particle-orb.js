@@ -6,6 +6,9 @@
   'use strict';
 
   function initOrb() {
+    if (window.__zyloOrbInitialized) return;
+    window.__zyloOrbInitialized = true;
+
     let canvas = document.getElementById('particle-orb-canvas');
     if (!canvas) {
       canvas = document.createElement('canvas');

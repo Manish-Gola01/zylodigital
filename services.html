@@ -6,10 +6,13 @@
   <title>Services | Zylo Digital — Creative, Technology & Marketing</title>
   <meta name="description" content="Explore Zylo Digital's 8 core service pillars: Websites & UI/UX, Branding, AI Creative, CGI & 3D, Real Photography, Video Production, Performance Ads, and AI Automation.">
   <meta name="keywords" content="Zylo Digital Services, Website Design, UI/UX, AI Photoshoot, CGI 3D Visualisation, Video Production, Google Meta Ads, AI Automation">
-  <link rel="stylesheet" href="style.css?v=14">
+  <link rel="stylesheet" href="style.css?v=15">
   <link rel="icon" type="image/jpg" href="assets/logo.jpg">
 </head>
 <body>
+  <div class="zylo-scroll-progress" aria-hidden="true">
+    <div class="zylo-scroll-progress-fill" id="zylo-scroll-progress-fill"></div>
+  </div>
 
   <!-- Header Section -->
   <header>
@@ -68,10 +71,10 @@
 
   <!-- Main Services Pillars -->
   <main class="container" style="padding-bottom: 5rem;">
-    <div class="service-pillars-grid">
+    <div class="service-pillars-grid service-collage-grid">
 
       <!-- 01 Website & Digital -->
-      <div class="service-pillar-card" id="web-digital">
+      <div class="service-pillar-card reveal-collage" id="web-digital" data-service-id="website-dev" role="button" tabindex="0">
         <div>
           <div class="service-pillar-header">
             <div class="service-pillar-icon">💻</div>
@@ -99,7 +102,7 @@
       </div>
 
       <!-- 02 Branding & Creative -->
-      <div class="service-pillar-card" id="branding">
+      <div class="service-pillar-card reveal-collage" id="branding" data-service-id="branding-logo" role="button" tabindex="0">
         <div>
           <div class="service-pillar-header">
             <div class="service-pillar-icon">🎨</div>
@@ -127,7 +130,7 @@
       </div>
 
       <!-- 03 AI Creative -->
-      <div class="service-pillar-card" id="ai-creative">
+      <div class="service-pillar-card reveal-collage" id="ai-creative" data-service-id="ai-creative" role="button" tabindex="0">
         <div>
           <div class="service-pillar-header">
             <div class="service-pillar-icon">✨</div>
@@ -155,7 +158,7 @@
       </div>
 
       <!-- 04 CGI & 3D Content -->
-      <div class="service-pillar-card" id="cgi-3d">
+      <div class="service-pillar-card reveal-collage" id="cgi-3d" data-service-id="cgi-3d" role="button" tabindex="0">
         <div>
           <div class="service-pillar-header">
             <div class="service-pillar-icon">🪐</div>
@@ -183,7 +186,7 @@
       </div>
 
       <!-- 05 Photography & Production -->
-      <div class="service-pillar-card" id="photography">
+      <div class="service-pillar-card reveal-collage" id="photography" data-service-id="real-photoshoot" role="button" tabindex="0">
         <div>
           <div class="service-pillar-header">
             <div class="service-pillar-icon">📸</div>
@@ -211,7 +214,7 @@
       </div>
 
       <!-- 06 Video Production & Editing -->
-      <div class="service-pillar-card" id="video">
+      <div class="service-pillar-card reveal-collage" id="video" data-service-id="video-production" role="button" tabindex="0">
         <div>
           <div class="service-pillar-header">
             <div class="service-pillar-icon">🎬</div>
@@ -239,7 +242,7 @@
       </div>
 
       <!-- 07 Performance Marketing -->
-      <div class="service-pillar-card" id="marketing">
+      <div class="service-pillar-card reveal-collage" id="marketing" data-service-id="performance-ads" role="button" tabindex="0">
         <div>
           <div class="service-pillar-header">
             <div class="service-pillar-icon">🚀</div>
@@ -267,7 +270,7 @@
       </div>
 
       <!-- 08 AI Automation -->
-      <div class="service-pillar-card" id="ai-automation">
+      <div class="service-pillar-card reveal-collage" id="ai-automation" data-service-id="ai-automation" role="button" tabindex="0">
         <div>
           <div class="service-pillar-header">
             <div class="service-pillar-icon">⚡</div>
@@ -418,7 +421,36 @@
     </div>
   </div>
 
-  <script src="app.js?v=7"></script>
+  <!-- Interactive Service Detail Modal -->
+  <div class="zylo-modal-overlay" id="service-detail-modal" role="dialog" aria-modal="true" aria-labelledby="service-modal-title">
+    <div class="zylo-modal-dialog">
+      <button type="button" class="zylo-modal-close" id="close-service-modal" aria-label="Close service details">&times;</button>
+      <span class="badge" id="service-modal-badge">Service Pillar</span>
+      <h3 id="service-modal-title" style="font-size: 2rem; color: #fff; margin: 0.7rem 0 0.5rem;">Service Title</h3>
+      <p id="service-modal-desc" style="color: var(--text-muted); font-size: 0.96rem; line-height: 1.65;"></p>
+
+      <div class="modal-meta-grid">
+        <div class="modal-meta-card">
+          <span class="modal-meta-label">Pricing Reference</span>
+          <div class="modal-meta-value" id="service-modal-rate">Custom / Package Included</div>
+        </div>
+        <div class="modal-meta-card">
+          <span class="modal-meta-label">Best Suited For</span>
+          <div class="modal-meta-value" id="service-modal-fit">Brands seeking high-converting growth</div>
+        </div>
+      </div>
+
+      <h4 style="color: #fff; font-size: 1.05rem; margin-top: 0.5rem;">What’s Included</h4>
+      <ul class="modal-checklist" id="service-modal-list"></ul>
+
+      <div style="display: flex; gap: 0.85rem; flex-wrap: wrap; margin-top: 1.2rem;">
+        <button type="button" class="btn btn-primary" id="service-modal-inquire" style="flex: 1; min-width: 200px; color: #000; border: none;">Inquire This Service →</button>
+        <a href="pricing.html" class="btn btn-outline" id="service-modal-link">View Rates</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js?v=8"></script>
 </body>
 </html>
 

@@ -1,4 +1,48 @@
 document.addEventListener('DOMContentLoaded', () => {
+  // --- Auto-Sliding Solution & Process Carousels ---
+  const setupAutoCarousel = (container, selector, intervalMs) => {
+    if (!container) return;
+    const items = Array.from(container.querySelectorAll(selector));
+    if (items.length < 2) return;
+
+    let index = 0;
+    let timer = null;
+
+    const stepSize = () => {
+      const first = items[0];
+      if (!first) return 0;
+      const gap = parseFloat(getComputedStyle(container).gap) || 0;
+      return first.getBoundingRect ? 0 : first.getBoundingClientRect().width + gap;
+    };
+
+    const goNext = () => {
+      if (container.scrollWidth <= container.clientWidth) return;
+      index += 1;
+      if (container.scrollLeft + container.clientWidth >= container.scrollWidth - 8) {
+        index = 0;
+      }
+      container.scrollTo({ left: index * stepSize(), behavior: 'smooth' });
+    };
+
+    const start = () => {
+      if (!timer) timer = window.setInterval(goNext, intervalMs);
+    };
+    const stop = () => {
+      if (timer) window.clearInterval(timer);
+      timer = null;
+    };
+
+    container.addEventListener('mouseenter', stop);
+    container.addEventListener('mouseleave', start);
+    container.addEventListener('focusin', stop);
+    container.addEventListener('focusout', start);
+    start();
+  };
+
+  setupAutoCarousel(document.querySelector('.services-u-grid'), '.service-card', 3600);
+  setupAutoCarousel(document.querySelector('.process-pipeline'), '.process-step-card', 4200);
+  setupAutoCarousel(document.querySelector('.process-framework-container'), '.process-framework-card', 4500);
+
   // --- Navbar Scroll Effect ---
   const header = document.querySelector('header');
   window.addEventListener('scroll', () => {
